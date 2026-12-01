@@ -22,7 +22,8 @@ class HierarchicalLayoutEngine {
             return DiagramLayout(
                 nodes = emptyMap(),
                 edges = emptyMap(),
-                size = Dimension(600, 500)
+                size = Dimension(600, 500),
+                options = options
             )
         }
 
@@ -56,13 +57,15 @@ class HierarchicalLayoutEngine {
         /*
          * 4. Назначаем реальные координаты.
          */
-        val nodes = assignCoordinates(layers)
+        val allNodes = assignCoordinates(layers)
+        val nodes = allNodes.filterValues { options.shows(it.type) }
 
         /*
          * 5. Только после окончательного положения
          * nodes строим edges.
          */
-        val edges = edgeRouter.route(graph = graph, nodes = nodes, options)
+        val visibleGraph = graph.copy(edges = graph.edges.filter { options.shows(it.type) })
+        val edges = edgeRouter.route(graph = visibleGraph, nodes = allNodes, options)
 
         /*
          * 6. Размер canvas считаем по фактическим nodes.
@@ -72,7 +75,8 @@ class HierarchicalLayoutEngine {
         return DiagramLayout(
             nodes = nodes,
             edges = edges,
-            size = size
+            size = size,
+            options = options
         )
     }
 
@@ -203,7 +207,7 @@ class HierarchicalLayoutEngine {
             var x = LayoutDimensions.CANVAS_MARGIN + (maxLayerWidth - layerWidth(row)) / 2
             row.forEach { node ->
                 val size = sizes.getValue(node.id)
-                result[node.id] = NodeLayout(x, y + (rowHeight - size.height) / 2, size.width, size.height)
+                result[node.id] = NodeLayout(x, y + (rowHeight - size.height) / 2, size.width, size.height, node.type)
                 x += size.width + LayoutDimensions.HORIZONTAL_GAP
             }
             y += rowHeight + LayoutDimensions.VERTICAL_GAP

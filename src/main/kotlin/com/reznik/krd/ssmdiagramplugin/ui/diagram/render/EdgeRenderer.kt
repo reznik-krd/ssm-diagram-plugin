@@ -129,7 +129,7 @@ internal class EdgeRenderer(
             if (selected) {
                 DiagramColors.SELECTED_BORDER
             } else {
-                DiagramColors.EDGE
+                DiagramColors.CLASSIC_EDGE
             }
 
         /*
@@ -229,7 +229,7 @@ internal class EdgeRenderer(
         /*
          * Event.
          */
-        edge.event?.let { event ->
+        edge.event?.takeUnless { options.hideEvents }?.let { event ->
                 edgeLayout.eventLabelPosition
                     ?.let { position ->
                         drawLabelChip(
@@ -346,7 +346,7 @@ internal class EdgeRenderer(
          */
         g2.color =
             when {
-                selected -> DiagramColors.SELECTED_LABEL_BACKGROUND
+                selected -> DiagramColors.CLASSIC_SELECTED_LABEL_BACKGROUND
                 hovered -> HOVER_BACKGROUND
                 else -> JBColor.PanelBackground
             }
@@ -470,7 +470,7 @@ internal class EdgeRenderer(
          */
         g2.color =
             when {
-                selected -> DiagramColors.SELECTED_LABEL_BACKGROUND
+                selected -> DiagramColors.CLASSIC_SELECTED_LABEL_BACKGROUND
                 hovered -> HOVER_BACKGROUND
                 else -> JBColor.PanelBackground
             }

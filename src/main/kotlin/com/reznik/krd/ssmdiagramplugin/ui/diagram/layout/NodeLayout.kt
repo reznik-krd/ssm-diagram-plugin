@@ -1,5 +1,6 @@
 package com.reznik.krd.ssmdiagramplugin.ui.diagram.layout
 
+import com.reznik.krd.ssmdiagramplugin.ui.diagram.model.DiagramNode
 import java.awt.Point
 
 /**
@@ -9,7 +10,8 @@ data class NodeLayout(
     val x: Int,
     val y: Int,
     val width: Int,
-    val height: Int
+    val height: Int,
+    val type: DiagramNode.Type = DiagramNode.Type.STATE
 ) {
 
     val top: Point
