@@ -1,6 +1,7 @@
 package com.reznik.krd.ssmdiagramplugin.ui.diagram.interaction
 
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.layout.DiagramLayout
+import com.reznik.krd.ssmdiagramplugin.ui.diagram.layout.DiagramLayoutMode
 import java.awt.Dimension
 import java.awt.Point
 import java.awt.event.MouseWheelEvent
@@ -16,6 +17,12 @@ internal class DiagramZoomController(
 ) {
     var zoom: Double = DiagramInteractionConstants.DEFAULT_ZOOM
         private set
+    private val minZoom: Double
+        get() = when (layoutProvider()?.mode) {
+            DiagramLayoutMode.LAYERED_TOP_TO_BOTTOM, DiagramLayoutMode.LAYERED_LEFT_TO_RIGHT ->
+                DiagramInteractionConstants.LAYERED_MIN_ZOOM
+            else -> DiagramInteractionConstants.MIN_ZOOM
+        }
     private var zoomChangedListener: ((Double) -> Unit)? = null
 
     /**
@@ -79,7 +86,7 @@ internal class DiagramZoomController(
         val multiplier = (1.0 + DiagramInteractionConstants.ZOOM_STEP)
             .pow(-event.preciseWheelRotation)
         val requestedZoom = (zoom * multiplier).coerceIn(
-            DiagramInteractionConstants.MIN_ZOOM,
+            minZoom,
             DiagramInteractionConstants.MAX_ZOOM
         )
         if (requestedZoom == previousZoom) return
@@ -105,7 +112,7 @@ internal class DiagramZoomController(
      * Устанавливает масштаб в допустимых пределах.
      */
     private fun setZoom(value: Double) {
-        zoom = value.coerceIn(DiagramInteractionConstants.MIN_ZOOM, DiagramInteractionConstants.MAX_ZOOM)
+        zoom = value.coerceIn(minZoom, DiagramInteractionConstants.MAX_ZOOM)
         updatePreferredSize()
         panel.revalidate()
         panel.repaint()

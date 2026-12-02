@@ -1,6 +1,5 @@
 package com.reznik.krd.ssmdiagramplugin.ui.diagram
 
-import com.intellij.ui.JBColor
 import com.reznik.krd.ssmdiagramplugin.model.SsmAction
 import com.reznik.krd.ssmdiagramplugin.model.StateMachineModel
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.builder.DiagramGraphBuilder
@@ -12,13 +11,16 @@ import com.reznik.krd.ssmdiagramplugin.ui.diagram.interaction.DiagramZoomControl
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.interaction.DiagramPanController
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.interaction.DiagramKeyboardHandler
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.layout.DiagramLayout
-import com.reznik.krd.ssmdiagramplugin.ui.diagram.layout.HierarchicalLayoutEngine
+import com.reznik.krd.ssmdiagramplugin.ui.diagram.layout.DiagramLayoutEngine
+import com.reznik.krd.ssmdiagramplugin.ui.diagram.layout.DiagramLayoutMode
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.model.DiagramEdge
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.model.DiagramGraph
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.model.DiagramNode
+import com.reznik.krd.ssmdiagramplugin.ui.diagram.render.DiagramColors
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.render.DiagramRenderer
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.transform.ReadableGraphTransformer
 import com.intellij.openapi.project.Project
+import com.intellij.ui.JBColor
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.interaction.DiagramNavigator
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.interaction.DiagramHitTester
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.interaction.DiagramSelectionController
@@ -39,7 +41,7 @@ class SsmDiagramPanel(project: Project) : JPanel() {
 
     private val graphBuilder = DiagramGraphBuilder()
     private val graphTransformer = ReadableGraphTransformer()
-    private val layoutEngine = HierarchicalLayoutEngine()
+    private val layoutEngine = DiagramLayoutEngine()
     private val interaction = DiagramInteractionState()
     private val hitRegistry = DiagramHitRegistry()
     private val navigator = DiagramNavigator(project)
@@ -52,6 +54,8 @@ class SsmDiagramPanel(project: Project) : JPanel() {
     private val zoomController = DiagramZoomController(this) { layout }
     private val zoom: Double get() = zoomController.zoom
     private var displayOptions = DiagramDisplayOptions()
+    internal var layoutMode = DiagramLayoutMode.CLASSIC
+        private set
     private val panController = DiagramPanController(this) { layout != null }
     private val keyboardHandler = DiagramKeyboardHandler(this, panController) { layout != null }
     private val spacePressed: Boolean get() = panController.spacePressed
@@ -97,16 +101,11 @@ class SsmDiagramPanel(project: Project) : JPanel() {
     ) {
         val logicalGraph = graphBuilder.build(model)
         val visualGraph = graphTransformer.transform(logicalGraph)
+        layoutEngine.clear()
+        val newLayout = layoutEngine.layout(visualGraph, displayOptions, layoutMode)
         graph = visualGraph
-        layout = layoutEngine.layout(graph = visualGraph, options = displayOptions)
-
         interaction.clear()
-        hitRegistry.clear()
-
-        zoomController.updatePreferredSize()
-
-        revalidate()
-        repaint()
+        updateLayout(newLayout)
     }
 
     /**
@@ -116,6 +115,7 @@ class SsmDiagramPanel(project: Project) : JPanel() {
         panController.reset()
         graph = null
         layout = null
+        layoutEngine.clear()
         interaction.clear()
         hitRegistry.clear()
         zoomController.resetState()
@@ -130,7 +130,7 @@ class SsmDiagramPanel(project: Project) : JPanel() {
         val currentGraph = graph ?: error("Diagram is not generated")
         val currentLayout = layout ?: error("Diagram layout is not available")
         com.reznik.krd.ssmdiagramplugin.export.SvgDiagramExporter().export(
-            destination, currentGraph, currentLayout, displayOptions
+            destination, currentGraph, currentLayout
         )
     }
 
@@ -160,9 +160,13 @@ class SsmDiagramPanel(project: Project) : JPanel() {
                 RenderingHints.VALUE_TEXT_ANTIALIAS_ON
             )
 
+            if (currentLayout.mode != DiagramLayoutMode.CLASSIC) {
+                g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
+            }
+
             g2.scale(zoom, zoom)
 
-            renderer.render(g2 = g2, graph = currentGraph, layout = currentLayout, options = displayOptions)
+            renderer.render(g2 = g2, graph = currentGraph, layout = currentLayout)
         } finally {
             g2.dispose()
         }
@@ -530,25 +534,38 @@ class SsmDiagramPanel(project: Project) : JPanel() {
         super.removeNotify()
     }
 
-    /**
-     * Изменяет видимость подписей без повторного PSI-анализа.
-     */
+    /** Меняет видимость элементов текущего графа. */
     fun setDisplayOptions(options: DiagramDisplayOptions) {
-        if (displayOptions == options) {
-            return
-        }
+        if (displayOptions == options) return
 
+        val newLayout = graph?.let { layoutEngine.layout(it, options, layoutMode) }
         displayOptions = options
-        val currentGraph = graph ?: return
+        newLayout?.let(::updateLayout)
+    }
 
-        layout = layoutEngine.layout(graph = currentGraph, options = displayOptions)
+    /** Перестраивает существующий граф с выбранным алгоритмом. */
+    internal fun selectLayout(mode: DiagramLayoutMode) {
+        if (layoutMode == mode) return
+
+        val newLayout = graph?.let { layoutEngine.layout(it, displayOptions, mode) }
+        layoutMode = mode
+        background = if (mode == DiagramLayoutMode.CLASSIC) JBColor.PanelBackground else DiagramColors.CANVAS
+        newLayout?.let(::updateLayout)
+    }
+
+    private fun updateLayout(visibleLayout: DiagramLayout) {
+        layout = visibleLayout
+        if (interaction.selectedEdgeId !in visibleLayout.edges) {
+            interaction.selectedEdgeId = null
+        }
+        interaction.clearHover()
+        if (!spacePressed && !panning) cursor = Cursor.getDefaultCursor()
         hitRegistry.clear()
         zoomController.updatePreferredSize()
 
         revalidate()
         repaint()
     }
-
 
     // -------------------------------------------------------------------------
     // Constants

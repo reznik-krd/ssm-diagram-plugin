@@ -1,11 +1,10 @@
-
 package com.reznik.krd.ssmdiagramplugin.ui.diagram.render
 
-import com.reznik.krd.ssmdiagramplugin.ui.diagram.DiagramDisplayOptions
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.interaction.DiagramFocusResolver
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.interaction.DiagramHitRegistry
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.interaction.DiagramInteractionState
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.layout.DiagramLayout
+import com.reznik.krd.ssmdiagramplugin.ui.diagram.layout.DiagramLayoutMode
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.model.DiagramGraph
 import java.awt.Graphics2D
 
@@ -18,7 +17,8 @@ class DiagramRenderer(
     private val hitRegistry: DiagramHitRegistry
 ) {
     private val focusResolver = DiagramFocusResolver()
-    private val edgeRenderer = EdgeRenderer(interaction, hitRegistry)
+    private val classicEdges = EdgeRenderer(interaction, hitRegistry)
+    private val layeredEdges = LayeredEdgeRenderer(interaction, hitRegistry)
     private val nodeRenderer = NodeRenderer(interaction)
 
     /**
@@ -28,17 +28,21 @@ class DiagramRenderer(
     fun render(
         g2: Graphics2D,
         graph: DiagramGraph,
-        layout: DiagramLayout,
-        options: DiagramDisplayOptions
+        layout: DiagramLayout
     ) {
         val focus = focusResolver.resolve(
             graph = graph,
-            selectedLogicalId = interaction.selectedNodeLogicalId
+            selectedLogicalId = interaction.selectedNodeLogicalId,
+            visibleEdgeIds = layout.edges.keys
         )
 
         hitRegistry.clear()
 
-        edgeRenderer.render(g2, graph, layout, focus, options)
+        if (layout.mode == DiagramLayoutMode.CLASSIC) {
+            classicEdges.render(g2, graph, layout, focus, layout.options)
+        } else {
+            layeredEdges.render(g2, graph, layout, focus)
+        }
         nodeRenderer.render(g2, graph, layout, focus)
     }
 }

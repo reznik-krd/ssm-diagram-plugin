@@ -17,6 +17,8 @@ repositories {
 dependencies {
     implementation("org.apache.xmlgraphics:batik-svggen:1.19")
     implementation("org.apache.xmlgraphics:batik-dom:1.19")
+    implementation(project(":layered-layout"))
+    testImplementation("junit:junit:4.13.2")
 
     intellijPlatform {
         intellijIdea("2025.2.4")

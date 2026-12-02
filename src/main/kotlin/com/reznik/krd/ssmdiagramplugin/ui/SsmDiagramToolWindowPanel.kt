@@ -9,9 +9,12 @@ import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.util.ui.AsyncProcessIcon
 import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.WrapLayout
 import com.reznik.krd.ssmdiagramplugin.model.StateMachineModel
 import com.reznik.krd.ssmdiagramplugin.service.SsmBackgroundTaskService
+import com.reznik.krd.ssmdiagramplugin.ui.diagram.DiagramElementsMenu
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.SsmDiagramPanel
+import com.reznik.krd.ssmdiagramplugin.ui.diagram.layout.DiagramLayoutMode
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.FlowLayout
@@ -23,8 +26,6 @@ import javax.swing.SwingUtilities
 import kotlin.math.roundToInt
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
-import com.reznik.krd.ssmdiagramplugin.ui.diagram.DiagramDisplayOptions
-import javax.swing.JCheckBox
 import com.reznik.krd.ssmdiagramplugin.export.PlantUmlExporter
 import java.io.File
 import java.nio.charset.StandardCharsets
@@ -57,8 +58,14 @@ class SsmDiagramToolWindowPanel(
     private val exportPlantUmlButton = JButton("Export PlantUML")
     private val exportSvgButton = JButton("Export SVG")
     private val plantUmlExporter = PlantUmlExporter()
-    private val hideGuardsCheckBox = JCheckBox("Hide Guards")
-    private val hideActionsCheckBox = JCheckBox("Hide Actions")
+    private val layoutComboBox = ComboBox(DiagramLayoutMode.entries.toTypedArray()).apply {
+        renderer = SimpleListCellRenderer.create("") { mode -> mode.label }
+        selectedItem = diagramPanel.layoutMode
+        toolTipText = "Diagram layout"
+        accessibleContext.accessibleName = "Diagram layout"
+    }
+    private val elementsButton = JButton("Elements ▾")
+    private val elementsMenu = DiagramElementsMenu(diagramPanel::setDisplayOptions)
 
     private val progressIcon = AsyncProcessIcon("SSM Diagram progress")
     private val statusLabel = JBLabel()
@@ -139,8 +146,20 @@ class SsmDiagramToolWindowPanel(
         diagramPanel.setZoomChangedListener { zoom ->
             zoomButton.text = "${(zoom * 100).roundToInt()}%"
         }
-        hideGuardsCheckBox.addActionListener { updateDisplayOptions() }
-        hideActionsCheckBox.addActionListener { updateDisplayOptions() }
+        layoutComboBox.addActionListener {
+            val mode = layoutComboBox.selectedItem as? DiagramLayoutMode ?: return@addActionListener
+            if (mode == diagramPanel.layoutMode) return@addActionListener
+            try {
+                diagramPanel.selectLayout(mode)
+                if (displayedConfigPath != null) fitDiagram()
+            } catch (exception: Exception) {
+                layoutComboBox.selectedItem = diagramPanel.layoutMode
+                showError("Failed to apply ${mode.label} layout.", exception)
+            }
+        }
+        elementsButton.addActionListener {
+            elementsMenu.show(elementsButton, 0, elementsButton.height)
+        }
         exportPlantUmlButton.addActionListener { exportPlantUml() }
         exportSvgButton.addActionListener { exportSvg() }
     }
@@ -187,13 +206,14 @@ class SsmDiagramToolWindowPanel(
      */
     private fun createViewPanel(): JPanel =
         createToolbarRow(label = "View:", top = 0, bottom = 0).apply {
+            layout = WrapLayout(FlowLayout.LEFT, 8, 6)
             add(zoomOutButton)
             add(zoomButton)
             add(zoomInButton)
             add(fitButton)
             add(centerButton)
-            add(hideGuardsCheckBox)
-            add(hideActionsCheckBox)
+            add(layoutComboBox)
+            add(elementsButton)
         }
 
     /**
@@ -536,19 +556,6 @@ class SsmDiagramToolWindowPanel(
             DIALOG_TITLE
         )
     }
-
-    /**
-     * Передаёт настройки отображения в панель диаграммы.
-     */
-    private fun updateDisplayOptions() {
-        diagramPanel.setDisplayOptions(
-            DiagramDisplayOptions(
-                hideGuards = hideGuardsCheckBox.isSelected,
-                hideActions = hideActionsCheckBox.isSelected
-            )
-        )
-    }
-
 
     /**
      * Экспортирует текущую диаграмму в файл PlantUML.

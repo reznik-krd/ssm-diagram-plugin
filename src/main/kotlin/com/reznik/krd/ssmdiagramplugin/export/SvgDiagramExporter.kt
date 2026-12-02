@@ -1,10 +1,11 @@
 package com.reznik.krd.ssmdiagramplugin.export
 
-import com.reznik.krd.ssmdiagramplugin.ui.diagram.DiagramDisplayOptions
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.interaction.DiagramHitRegistry
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.interaction.DiagramInteractionState
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.layout.DiagramLayout
+import com.reznik.krd.ssmdiagramplugin.ui.diagram.layout.DiagramLayoutMode
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.model.DiagramGraph
+import com.reznik.krd.ssmdiagramplugin.ui.diagram.render.DiagramColors
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.render.DiagramRenderer
 import org.apache.batik.dom.GenericDOMImplementation
 import org.apache.batik.svggen.SVGGraphics2D
@@ -18,12 +19,11 @@ import java.nio.file.Path
 /** Экспортирует текущую геометрию диаграммы в векторный SVG без Zoom, Pan и выделения. */
 class SvgDiagramExporter {
 
-    /** Сохраняет всю диаграмму, учитывая текущую видимость Guards и Actions. */
+    /** Сохраняет видимые элементы текущей диаграммы. */
     fun export(
         destination: Path,
         graph: DiagramGraph,
-        layout: DiagramLayout,
-        options: DiagramDisplayOptions
+        layout: DiagramLayout
     ) {
         val document = GenericDOMImplementation.getDOMImplementation()
             .createDocument(SVG_NAMESPACE, "svg", null)
@@ -38,9 +38,13 @@ class SvgDiagramExporter {
         try {
             graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
             graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
-            graphics.color = Color.WHITE
+            val classic = layout.mode == DiagramLayoutMode.CLASSIC
+            if (!classic) {
+                graphics.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON)
+            }
+            graphics.color = if (classic) Color.WHITE else DiagramColors.CANVAS
             graphics.fillRect(0, 0, width, height)
-            renderer.render(graphics, graph, layout, options)
+            renderer.render(graphics, graph, layout)
         } finally {
             graphics.dispose()
         }

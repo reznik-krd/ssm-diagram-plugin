@@ -16,7 +16,8 @@ internal class DiagramFocusResolver {
      */
     fun resolve(
         graph: DiagramGraph,
-        selectedLogicalId: String?
+        selectedLogicalId: String?,
+        visibleEdgeIds: Set<String>
     ): DiagramFocus? {
         if (selectedLogicalId == null) {
             return null
@@ -26,9 +27,9 @@ internal class DiagramFocusResolver {
             it.id to it.logicalId
         }
 
-        // Все рёбра, направленные в выбранное логическое состояние.
+        // Видимые рёбра, направленные в выбранное логическое состояние.
         val incomingEdges = graph.edges.filter { edge ->
-            logicalIdByVisualId[edge.target] == selectedLogicalId
+            edge.id in visibleEdgeIds && logicalIdByVisualId[edge.target] == selectedLogicalId
         }
 
         val sourceLogicalIds = incomingEdges

@@ -1,8 +1,10 @@
 package com.reznik.krd.ssmdiagramplugin.ui.diagram.render
 
 import com.intellij.ui.JBColor
+import com.reznik.krd.ssmdiagramplugin.ui.diagram.DiagramTypography
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.interaction.DiagramInteractionState
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.layout.DiagramLayout
+import com.reznik.krd.ssmdiagramplugin.ui.diagram.layout.DiagramLayoutMode
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.model.DiagramGraph
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.model.DiagramNode
 import java.awt.BasicStroke
@@ -31,6 +33,7 @@ internal class NodeRenderer(
         layout: DiagramLayout,
         focus: DiagramFocus?
     ) {
+        val classic = layout.mode == DiagramLayoutMode.CLASSIC
         val selectedEdge = interaction.selectedEdgeId
             ?.let { selectedId ->
                 graph.edges.firstOrNull { it.id == selectedId }
@@ -75,7 +78,8 @@ internal class NodeRenderer(
                             position,
                             nodeLayout.width,
                             nodeLayout.height,
-                            selected
+                            selected,
+                            classic
                         )
 
                     DiagramNode.Type.END_MARKER ->
@@ -84,7 +88,8 @@ internal class NodeRenderer(
                             position,
                             nodeLayout.width,
                             nodeLayout.height,
-                            selected
+                            selected,
+                            classic
                         )
 
                     DiagramNode.Type.CHOICE ->
@@ -95,7 +100,9 @@ internal class NodeRenderer(
                             nodeLayout.width,
                             nodeLayout.height,
                             selected,
-                            incomingSource
+                            incomingSource,
+                            showName = !layout.options.hideChoiceNames,
+                            colors = if (classic) DiagramColors.CLASSIC_CHOICE else DiagramColors.LAYERED_CHOICE
                         )
 
                     DiagramNode.Type.STATE ->
@@ -106,7 +113,8 @@ internal class NodeRenderer(
                             nodeLayout.width,
                             nodeLayout.height,
                             selected,
-                            incomingSource
+                            incomingSource,
+                            classic
                         )
                 }
             } finally {
@@ -131,14 +139,16 @@ internal class NodeRenderer(
         width: Int,
         height: Int,
         selected: Boolean,
-        incomingSource: Boolean
+        incomingSource: Boolean,
+        classic: Boolean
     ) {
+        val colors = if (classic) DiagramColors.CLASSIC_STATE else DiagramColors.LAYERED_STATE
         val hovered = node.id == interaction.hoveredNodeId
 
         g2.color = when {
             selected -> DiagramColors.SELECTED_STATE_BACKGROUND
             incomingSource -> DiagramColors.INCOMING_STATE_BACKGROUND
-            else -> DiagramColors.STATE_BACKGROUND
+            else -> colors.background
         }
 
         g2.fillRoundRect(
@@ -153,8 +163,8 @@ internal class NodeRenderer(
         g2.color = when {
             selected -> DiagramColors.SELECTED_BORDER
             incomingSource -> DiagramColors.INCOMING_STATE_BORDER
-            hovered -> DiagramColors.STATE_HOVER_BORDER
-            else -> DiagramColors.STATE_BORDER
+            hovered -> colors.hoverBorder
+            else -> colors.border
         }
 
         g2.stroke = BasicStroke(
@@ -175,23 +185,27 @@ internal class NodeRenderer(
             14
         )
 
-        val oldFont = g2.font
-        g2.font = oldFont.deriveFont(Font.PLAIN, 13f)
-
-        val metrics = g2.fontMetrics
-        val textX = position.x +
-                (width - metrics.stringWidth(node.label)) / 2
-        val textY = position.y +
-                (height - metrics.height) / 2 + metrics.ascent
+        val textX: Int
+        val textY: Int
+        if (classic) {
+            g2.font = g2.font.deriveFont(Font.PLAIN, 13f)
+            val metrics = g2.fontMetrics
+            textX = position.x + (width - metrics.stringWidth(node.label)) / 2
+            textY = position.y + (height - metrics.height) / 2 + metrics.ascent
+        } else {
+            val font = DiagramTypography.stateFont
+            g2.font = font
+            textX = position.x + (width - DiagramTypography.textWidth(node.label, font)) / 2
+            textY = DiagramTypography.centeredBaseline(node.label, font, position.y, height)
+        }
 
         g2.color = when {
             selected -> DiagramColors.SELECTED_STATE_TEXT
             incomingSource -> DiagramColors.INCOMING_STATE_TEXT
-            else -> DiagramColors.STATE_TEXT
+            else -> colors.text
         }
 
         g2.drawString(node.label, textX, textY)
-        g2.font = oldFont
     }
 
 
@@ -209,20 +223,22 @@ internal class NodeRenderer(
         width: Int,
         height: Int,
         selected: Boolean,
-        incomingSource: Boolean
+        incomingSource: Boolean,
+        showName: Boolean,
+        colors: DiagramColors.NodePalette
     ) {
         val centerX = position.x + width / 2
         val centerY = position.y + height / 2
         val xPoints = intArrayOf(centerX, position.x + width, centerX, position.x)
         val yPoints = intArrayOf(position.y, centerY, position.y + height, centerY)
         val hovered = node.id == interaction.hoveredNodeId
-        g2.color = if (selected) DiagramColors.SELECTED_STATE_BACKGROUND else DiagramColors.CHOICE_BACKGROUND
+        g2.color = if (selected) DiagramColors.SELECTED_STATE_BACKGROUND else colors.background
         g2.fillPolygon(xPoints, yPoints, 4)
         g2.color = when {
             selected -> DiagramColors.SELECTED_BORDER
             incomingSource -> DiagramColors.INCOMING_STATE_BORDER
-            hovered -> DiagramColors.CHOICE_HOVER_BORDER
-            else -> DiagramColors.CHOICE_BORDER
+            hovered -> colors.hoverBorder
+            else -> colors.border
         }
         g2.stroke = BasicStroke(when {
             selected -> NodeRenderDimensions.SELECTED_NODE_WIDTH
@@ -231,6 +247,8 @@ internal class NodeRenderer(
             else -> NodeRenderDimensions.NORMAL_NODE_WIDTH
         })
         g2.drawPolygon(xPoints, yPoints, 4)
+        if (!showName) return
+
         val previousFont = g2.font
         try {
             g2.font = ChoiceNodeLayoutCalculator.font
@@ -238,7 +256,7 @@ internal class NodeRenderer(
             val metrics = g2.fontMetrics
             val lineHeight = ChoiceNodeLayoutCalculator.LINE_HEIGHT
             val top = centerY - lines.size * lineHeight / 2
-            g2.color = if (selected) DiagramColors.SELECTED_STATE_TEXT else DiagramColors.CHOICE_TEXT
+            g2.color = if (selected) DiagramColors.SELECTED_STATE_TEXT else colors.text
             lines.forEachIndexed { index, text ->
                 val baseline = top + index * lineHeight + (lineHeight - metrics.height) / 2 + metrics.ascent
                 g2.drawString(text, centerX - metrics.stringWidth(text) / 2, baseline)
@@ -260,24 +278,14 @@ internal class NodeRenderer(
         position: Point,
         width: Int,
         height: Int,
-        selected: Boolean
+        selected: Boolean,
+        classic: Boolean
     ) {
         val centerX = position.x + width / 2
         val centerY = position.y + height / 2
 
-        val radius =
-            if (selected) {
-                10
-            } else {
-                8
-            }
-
-        g2.color =
-            if (selected) {
-                DiagramColors.SELECTED_BORDER
-            } else {
-                JBColor.foreground()
-            }
+        val radius = if (classic && selected) 10 else if (classic) 8 else width / 2
+        g2.color = markerColor(selected, classic)
 
         g2.fillOval(
             centerX - radius,
@@ -299,31 +307,15 @@ internal class NodeRenderer(
         position: Point,
         width: Int,
         height: Int,
-        selected: Boolean
+        selected: Boolean,
+        classic: Boolean
     ) {
         val centerX = position.x + width / 2
         val centerY = position.y + height / 2
 
-        val outerRadius =
-            if (selected) {
-                12
-            } else {
-                10
-            }
-
-        val innerRadius =
-            if (selected) {
-                6
-            } else {
-                5
-            }
-
-        g2.color =
-            if (selected) {
-                DiagramColors.SELECTED_BORDER
-            } else {
-                JBColor.foreground()
-            }
+        val outerRadius = if (classic && selected) 12 else if (classic) 10 else width / 2
+        val innerRadius = outerRadius / 2
+        g2.color = markerColor(selected, classic)
 
         g2.stroke =
             BasicStroke(
@@ -349,4 +341,9 @@ internal class NodeRenderer(
         )
     }
 
+    private fun markerColor(selected: Boolean, classic: Boolean) = when {
+        selected -> DiagramColors.SELECTED_BORDER
+        classic -> JBColor.foreground()
+        else -> DiagramColors.LAYERED_STATE.text
+    }
 }
