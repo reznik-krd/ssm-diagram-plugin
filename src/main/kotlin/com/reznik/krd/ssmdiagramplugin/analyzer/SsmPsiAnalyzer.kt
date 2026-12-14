@@ -1,6 +1,8 @@
 package com.reznik.krd.ssmdiagramplugin.analyzer
 
+import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiJavaFile
+import com.reznik.krd.ssmdiagramplugin.model.SsmConfigInfo
 import com.reznik.krd.ssmdiagramplugin.model.StateMachineModel
 
 /**
@@ -16,8 +18,11 @@ class SsmPsiAnalyzer {
     /**
      * Анализирует переданный PSI-элемент и возвращает соответствующую модель.
      */
-    fun analyze(file: PsiJavaFile): StateMachineModel? {
-        val config = configDetector.detect(file) ?: return null
+    fun analyze(file: PsiJavaFile): StateMachineModel? = configDetector.detect(file)?.let(::buildModel)
+
+    fun analyze(psiClass: PsiClass): StateMachineModel? = configDetector.detect(psiClass)?.let(::buildModel)
+
+    private fun buildModel(config: SsmConfigInfo): StateMachineModel {
         val states = stateAnalyzer.analyze(config.configClass)
         val transitions = transitionAnalyzer.analyze(config.configClass)
         val choices = choiceAnalyzer.analyze(config.configClass)

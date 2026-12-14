@@ -3,14 +3,14 @@ package com.reznik.krd.ssmdiagramplugin.ui
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.Messages
-import com.intellij.psi.PsiJavaFile
 import com.intellij.ui.SimpleListCellRenderer
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.util.ui.AsyncProcessIcon
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.WrapLayout
-import com.reznik.krd.ssmdiagramplugin.model.StateMachineModel
+import com.reznik.krd.ssmdiagramplugin.analyzer.SsmConfigPath
+import com.reznik.krd.ssmdiagramplugin.analyzer.SsmConfigTarget
 import com.reznik.krd.ssmdiagramplugin.service.SsmBackgroundTaskService
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.DiagramElementsMenu
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.SsmDiagramPanel
@@ -24,7 +24,6 @@ import javax.swing.JButton
 import javax.swing.JPanel
 import javax.swing.SwingUtilities
 import kotlin.math.roundToInt
-import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.reznik.krd.ssmdiagramplugin.export.PlantUmlExporter
 import java.io.File
@@ -45,7 +44,7 @@ class SsmDiagramToolWindowPanel(
     private val diagramPanel = SsmDiagramPanel(project)
 
     private val scrollPane = JBScrollPane(diagramPanel)
-    private val configComboBox = ComboBox<PsiJavaFile>()
+    private val configComboBox = ComboBox<SsmConfigTarget>()
     private val generateButton = JButton("Generate")
     private val openConfigButton = JButton("Open")
     private val refreshButton = JButton("Refresh")
@@ -74,7 +73,7 @@ class SsmDiagramToolWindowPanel(
     /**
      * Path of the configuration currently rendered.
      */
-    private var displayedConfigPath: String? = null
+    private var displayedConfigPath: SsmConfigPath? = null
 
     /**
      * Indicates whether a PSI/index operation is currently running.
@@ -102,11 +101,7 @@ class SsmDiagramToolWindowPanel(
      */
     private fun configureControls() {
         configComboBox.renderer =
-            SimpleListCellRenderer.create("") { file ->
-                file.virtualFile
-                    ?.nameWithoutExtension
-                    ?: file.name
-            }
+            SimpleListCellRenderer.create("") { config -> config.label }
 
         configComboBox.preferredSize =
             Dimension(
@@ -170,8 +165,8 @@ class SsmDiagramToolWindowPanel(
     private fun subscribeToDiagramService() {
         diagramService.addListener { model ->
             diagramPanel.setModel(model)
-            displayedConfigPath = getConfigFile(model)?.virtualFile?.path
-            selectConfigForModel(model)
+            displayedConfigPath = SsmConfigPath.from(model.config.configClass)
+            displayedConfigPath?.let(::selectConfigForModel)
             updateButtons()
         }
     }
@@ -239,7 +234,7 @@ class SsmDiagramToolWindowPanel(
      * Асинхронно загружает список доступных StateMachine-конфигураций.
      */
     private fun loadConfigs(onComplete: (() -> Unit)? = null) {
-        val selectedPath = selectedConfig()?.virtualFile?.path
+        val selectedPath = selectedConfig()?.path
         val operation = beginOperation("Searching configurations...")
 
         backgroundTaskService.findConfigurations(
@@ -251,9 +246,7 @@ class SsmDiagramToolWindowPanel(
                 configs.forEach(
                     configComboBox::addItem
                 )
-                if (selectedPath != null) {
-                    selectConfigByPath(selectedPath)
-                }
+                (selectedPath ?: displayedConfigPath)?.let(::selectConfigByPath)
                 finishOperation(operation)
                 onComplete?.invoke()
             },
@@ -284,10 +277,7 @@ class SsmDiagramToolWindowPanel(
     private fun openSelectedConfig() {
         val config = selectedConfig() ?: return
 
-        val configClass =
-            ReadAction.compute<com.intellij.psi.PsiClass?, RuntimeException> {
-                config.classes.firstOrNull()
-            } ?: return
+        val configClass = config.pointer.element ?: return
 
         val virtualFile = configClass.containingFile
             ?.virtualFile
@@ -303,11 +293,11 @@ class SsmDiagramToolWindowPanel(
     /**
      * Асинхронно анализирует конфигурацию и передаёт модель в сервис диаграммы.
      */
-    private fun generateConfig(psiFile: PsiJavaFile, status: String) {
+    private fun generateConfig(psiFile: SsmConfigTarget, status: String) {
         val operation = beginOperation(status)
 
         backgroundTaskService.analyze(
-            psiFile = psiFile,
+            target = psiFile,
             onSuccess = { model ->
                 if (!isCurrentOperation(operation)) {
                     return@analyze
@@ -482,60 +472,23 @@ class SsmDiagramToolWindowPanel(
     /**
      * Возвращает конфигурацию, выбранную в ComboBox.
      */
-    private fun selectedConfig(): PsiJavaFile? = configComboBox.selectedItem as? PsiJavaFile
+    private fun selectedConfig(): SsmConfigTarget? = configComboBox.selectedItem as? SsmConfigTarget
 
-    /**
-     * Ищет загруженную конфигурацию по пути файла.
-     */
-    private fun findConfigByPath(path: String): PsiJavaFile? =
+    private fun findConfigByPath(path: SsmConfigPath): SsmConfigTarget? =
         (0 until configComboBox.itemCount)
             .map(configComboBox::getItemAt)
-            .firstOrNull { file ->
-                file.virtualFile?.path == path
-            }
+            .firstOrNull { it.path == path }
 
-    /**
-     * Возвращает Java-файл, содержащий анализируемую конфигурацию.
-     */
-    private fun getConfigFile(model: StateMachineModel): PsiJavaFile? =
-        model
-            .config
-            .configClass
-            .containingFile
-                as? PsiJavaFile
-
-    /**
-     * Синхронизирует выбор ComboBox с отображаемой моделью.
-     */
-    private fun selectConfigForModel(model: StateMachineModel) {
-        val path = getConfigFile(model)
-            ?.virtualFile
-            ?.path
-            ?: return
-
-        if (selectConfigByPath(path)) {
-            return
-        }
-        if (busy) {
-            return
-        }
-        loadConfigs {
-            selectConfigByPath(path)
-        }
+    /** Синхронизирует выбор с моделью из панели или контекстного меню файла. */
+    private fun selectConfigForModel(path: SsmConfigPath) {
+        if (selectConfigByPath(path) || busy) return
+        loadConfigs { selectConfigByPath(path) }
     }
 
-    /**
-     * Выбирает конфигурацию в ComboBox по пути файла.
-     */
-    private fun selectConfigByPath(path: String): Boolean {
-        for (index in 0 until configComboBox.itemCount) {
-            val file = configComboBox.getItemAt(index)
-            if (file.virtualFile?.path == path) {
-                configComboBox.selectedIndex = index
-                return true
-            }
-        }
-        return false
+    private fun selectConfigByPath(path: SsmConfigPath): Boolean {
+        val target = findConfigByPath(path) ?: return false
+        configComboBox.selectedItem = target
+        return true
     }
 
     /**
@@ -565,7 +518,7 @@ class SsmDiagramToolWindowPanel(
      */
     /** Сохраняет всю текущую диаграмму как SVG без подсветки и масштаба экрана. */
     private fun exportSvg() {
-        val configPath = displayedConfigPath ?: return
+        val configPath = displayedConfigPath?.filePath ?: return
         val configName = File(configPath).nameWithoutExtension.ifBlank { "StateMachine" }
         val chooser = JFileChooser().apply {
             dialogTitle = "Export StateMachine to SVG"
@@ -604,7 +557,7 @@ class SsmDiagramToolWindowPanel(
 
     private fun exportPlantUml() {
         // После Clear экспорт недоступен.
-        val configPath = displayedConfigPath ?: return
+        val configPath = displayedConfigPath?.filePath ?: return
 
         val model = diagramService.currentModel() ?: return
 

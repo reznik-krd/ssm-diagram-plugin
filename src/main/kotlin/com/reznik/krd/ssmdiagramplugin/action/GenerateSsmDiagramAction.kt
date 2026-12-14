@@ -4,9 +4,12 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.ui.Messages
+import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiManager
+import com.intellij.ui.SimpleListCellRenderer
+import com.reznik.krd.ssmdiagramplugin.analyzer.SsmConfigTarget
 import com.reznik.krd.ssmdiagramplugin.service.SsmBackgroundTaskService
 import com.reznik.krd.ssmdiagramplugin.ui.SsmDiagramService
 
@@ -35,34 +38,39 @@ class GenerateSsmDiagramAction : AnAction() {
         ToolWindowManager.getInstance(project).getToolWindow(TOOL_WINDOW_ID)?.show()
 
         val backgroundTaskService = SsmBackgroundTaskService(project)
-        backgroundTaskService.analyze(
-            psiFile = psiFile,
-            onSuccess = { model ->
-                if (model == null) {
-                    Messages.showWarningDialog(
-                        project,
-                        "Spring StateMachine configuration was not found.",
-                        DIALOG_TITLE
-                    )
-                    return@analyze
+        val onError: (Throwable) -> Unit = { error ->
+            val detail = error.message?.takeIf { it.isNotBlank() }?.let { "\n\n$it" }.orEmpty()
+            Messages.showErrorDialog(project, "Failed to generate StateMachine diagram.$detail", DIALOG_TITLE)
+        }
+        fun notFound() = Messages.showWarningDialog(
+            project, "Spring StateMachine configuration was not found.", DIALOG_TITLE
+        )
+
+        fun generate(target: SsmConfigTarget) {
+            backgroundTaskService.analyze(
+                target = target,
+                onSuccess = { model ->
+                    if (model == null) notFound() else SsmDiagramService.getInstance(project).show(model)
+                },
+                onError = onError
+            )
+        }
+
+        backgroundTaskService.findConfigurations(
+            file = psiFile,
+            onSuccess = { configs ->
+                when (configs.size) {
+                    0 -> notFound()
+                    1 -> generate(configs.single())
+                    else -> JBPopupFactory.getInstance().createPopupChooserBuilder(configs)
+                        .setTitle("Select a StateMachine configuration")
+                        .setRenderer(SimpleListCellRenderer.create<SsmConfigTarget>("") { it.label })
+                        .setItemChosenCallback(::generate)
+                        .createPopup()
+                        .showCenteredInCurrentWindow(project)
                 }
-                SsmDiagramService.getInstance(project).show(model)
             },
-            onError = { error ->
-                Messages.showErrorDialog(
-                    project,
-                    buildString {
-                        append("Failed to generate StateMachine diagram.")
-                        error.message
-                            ?.takeIf { it.isNotBlank() }
-                            ?.let {
-                                append("\n\n")
-                                append(it)
-                            }
-                    },
-                    DIALOG_TITLE
-                )
-            }
+            onError = onError
         )
     }
 
