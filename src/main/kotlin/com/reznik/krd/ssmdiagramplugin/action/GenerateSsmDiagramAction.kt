@@ -35,34 +35,38 @@ class GenerateSsmDiagramAction : AnAction() {
         ToolWindowManager.getInstance(project).getToolWindow(TOOL_WINDOW_ID)?.show()
 
         val backgroundTaskService = SsmBackgroundTaskService(project)
-        backgroundTaskService.analyze(
-            psiFile = psiFile,
-            onSuccess = { model ->
-                if (model == null) {
-                    Messages.showWarningDialog(
-                        project,
-                        "Spring StateMachine configuration was not found.",
-                        DIALOG_TITLE
-                    )
-                    return@analyze
+        val onError: (Throwable) -> Unit = { error ->
+            val detail = error.message?.takeIf { it.isNotBlank() }?.let { "\n\n$it" }.orEmpty()
+            Messages.showErrorDialog(project, "Failed to generate StateMachine diagram.$detail", DIALOG_TITLE)
+        }
+        fun notFound() = Messages.showWarningDialog(
+            project, "Spring StateMachine configuration was not found.", DIALOG_TITLE
+        )
+
+        backgroundTaskService.findConfigurations(
+            file = psiFile,
+            onSuccess = { configs ->
+                if (configs.isEmpty()) {
+                    notFound()
+                    return@findConfigurations
                 }
-                SsmDiagramService.getInstance(project).show(model)
-            },
-            onError = { error ->
-                Messages.showErrorDialog(
-                    project,
-                    buildString {
-                        append("Failed to generate StateMachine diagram.")
-                        error.message
-                            ?.takeIf { it.isNotBlank() }
-                            ?.let {
-                                append("\n\n")
-                                append(it)
-                            }
+                val target = configs.singleOrNull() ?: run {
+                    val labels = configs.map { it.label }.toTypedArray()
+                    val index = Messages.showChooseDialog(
+                        project, "Select a StateMachine configuration", DIALOG_TITLE,
+                        Messages.getQuestionIcon(), labels, labels.first()
+                    )
+                    configs.getOrNull(index) ?: return@findConfigurations
+                }
+                backgroundTaskService.analyze(
+                    target = target,
+                    onSuccess = { model ->
+                        if (model == null) notFound() else SsmDiagramService.getInstance(project).show(model)
                     },
-                    DIALOG_TITLE
+                    onError = onError
                 )
-            }
+            },
+            onError = onError
         )
     }
 

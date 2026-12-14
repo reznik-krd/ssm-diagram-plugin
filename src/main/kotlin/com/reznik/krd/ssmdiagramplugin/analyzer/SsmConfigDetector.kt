@@ -32,7 +32,7 @@ class SsmConfigDetector {
     /**
      * Проверяет Java-файл или класс и возвращает данные поддерживаемой StateMachine-конфигурации.
      */
-    private fun detect(psiClass: PsiClass): SsmConfigInfo? {
+    fun detect(psiClass: PsiClass): SsmConfigInfo? {
         if (!InheritanceUtil.isInheritor(psiClass, CONFIGURER_CLASS)) {
             return null
         }

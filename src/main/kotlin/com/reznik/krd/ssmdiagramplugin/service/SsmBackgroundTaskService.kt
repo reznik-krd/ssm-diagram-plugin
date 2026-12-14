@@ -6,6 +6,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiJavaFile
 import com.intellij.util.concurrency.AppExecutorUtil
 import com.reznik.krd.ssmdiagramplugin.analyzer.SsmConfigFinder
+import com.reznik.krd.ssmdiagramplugin.analyzer.SsmConfigTarget
 import com.reznik.krd.ssmdiagramplugin.analyzer.SsmPsiAnalyzer
 import com.reznik.krd.ssmdiagramplugin.model.StateMachineModel
 
@@ -20,10 +21,15 @@ class SsmBackgroundTaskService(private val project: Project) {
     /**
      * Асинхронно ищет конфигурации StateMachine в проекте.
      */
-    fun findConfigurations(onSuccess: (List<PsiJavaFile>) -> Unit, onError: (Throwable) -> Unit) {
+    fun findConfigurations(
+        file: PsiJavaFile? = null,
+        onSuccess: (List<SsmConfigTarget>) -> Unit,
+        onError: (Throwable) -> Unit
+    ) {
         ReadAction
-            .nonBlocking<List<PsiJavaFile>> {
-                configFinder.findAll(project)
+            .nonBlocking<List<SsmConfigTarget>> {
+                if (file != null && !file.isValid) return@nonBlocking emptyList()
+                configFinder.findAll(project, file)
             }
             .inSmartMode(project)
             .expireWith(project)
@@ -40,20 +46,16 @@ class SsmBackgroundTaskService(private val project: Project) {
      * Анализирует переданный PSI-элемент и возвращает соответствующую модель.
      */
     fun analyze(
-        psiFile: PsiJavaFile,
+        target: SsmConfigTarget,
         onSuccess: (StateMachineModel?) -> Unit,
         onError: (Throwable) -> Unit
     ) {
         ReadAction
             .nonBlocking<StateMachineModel?> {
-                if (!psiFile.isValid) {
-                    return@nonBlocking null
-                }
-                analyzer.analyze(psiFile)
+                target.pointer.element?.let(analyzer::analyze)
             }
             .inSmartMode(project)
             .expireWith(project)
-            .expireWhen { !psiFile.isValid }
             .finishOnUiThread(ModalityState.any()) { model ->
                 onSuccess(model)
             }
