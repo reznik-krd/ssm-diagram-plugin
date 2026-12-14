@@ -125,6 +125,16 @@ class OrthogonalEdgeRouter {
             }
         }
 
+        // Смещение параллельных линий не учитывает ширину текста. Размещаем
+        // карточки после обхода препятствий, когда известны окончательные маршруты.
+        val parallel = groups.values.filter { it.size > 1 }.flatten()
+        if (parallel.isNotEmpty()) {
+            val placer = EdgeLabelPlacer(nodes.values, result.mapValues { it.value.points })
+            for (edge in parallel) {
+                val route = result[edge.id] ?: continue
+                result[edge.id] = EdgeLayout(route.points, labels = placer.place(edge, options))
+            }
+        }
         return result
     }
 

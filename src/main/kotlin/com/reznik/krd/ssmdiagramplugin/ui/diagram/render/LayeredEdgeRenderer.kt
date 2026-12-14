@@ -43,7 +43,7 @@ internal class LayeredEdgeRenderer(
             edges.forEach { edge ->
                 val labels = edge.layout.labels ?: return@forEach
                 graphics.composite = if (edge.muted) MUTED_COMPOSITE else g2.composite
-                drawLabels(graphics, edge, labels)
+                drawLabels(graphics, edge.id, edge.selected, labels)
             }
         } finally {
             graphics.dispose()
@@ -63,33 +63,35 @@ internal class LayeredEdgeRenderer(
         g2.draw(path)
         drawArrowHead(g2, beforeEnd, end)
 
-        edge.layout.labels?.let { labels ->
-            val bounds = labels.bounds
-            val anchor = labels.anchor
-            val x = anchor.x.coerceIn(bounds.x, bounds.x + bounds.width)
-            val y = anchor.y.coerceIn(bounds.y, bounds.y + bounds.height)
-            g2.stroke = LABEL_CONNECTOR_STROKE
-            g2.drawLine(anchor.x, anchor.y, x, y)
-        }
+        edge.layout.labels?.let { drawConnector(g2, it) }
     }
 
-    private fun drawLabels(g2: Graphics2D, edge: RenderedEdge, labels: EdgeLabelLayout) {
+    fun drawConnector(g2: Graphics2D, labels: EdgeLabelLayout) {
         val bounds = labels.bounds
-        g2.color = if (edge.selected) DiagramColors.SELECTED_LABEL_BACKGROUND else DiagramColors.LABEL_BACKGROUND
+        val anchor = labels.anchor
+        val x = anchor.x.coerceIn(bounds.x, bounds.x + bounds.width)
+        val y = anchor.y.coerceIn(bounds.y, bounds.y + bounds.height)
+        g2.stroke = LABEL_CONNECTOR_STROKE
+        g2.drawLine(anchor.x, anchor.y, x, y)
+    }
+
+    fun drawLabels(g2: Graphics2D, edgeId: String, selected: Boolean, labels: EdgeLabelLayout) {
+        val bounds = labels.bounds
+        g2.color = if (selected) DiagramColors.SELECTED_LABEL_BACKGROUND else DiagramColors.LABEL_BACKGROUND
         g2.fillRoundRect(bounds.x, bounds.y, bounds.width, bounds.height, LABEL_ARC, LABEL_ARC)
-        g2.color = if (edge.selected) DiagramColors.SELECTED_BORDER else DiagramColors.LABEL_BORDER
+        g2.color = if (selected) DiagramColors.SELECTED_BORDER else DiagramColors.LABEL_BORDER
         g2.stroke = LABEL_BORDER_STROKE
         g2.drawRoundRect(bounds.x, bounds.y, bounds.width, bounds.height, LABEL_ARC, LABEL_ARC)
 
         labels.rows.forEach { row ->
             val area = row.bounds
-            if (registerLabelAndCheckHover(edge.id, row)) {
+            if (registerLabelAndCheckHover(edgeId, row)) {
                 g2.color = DiagramColors.HOVER_LABEL_BACKGROUND
                 g2.fillRoundRect(area.x, area.y, area.width, area.height, LABEL_ARC, LABEL_ARC)
             }
             g2.font = row.kind.font
             g2.color = when {
-                edge.selected -> DiagramColors.SELECTED_TEXT
+                selected -> DiagramColors.SELECTED_TEXT
                 row.kind == Kind.GUARD -> DiagramColors.GUARD_TEXT
                 row.kind == Kind.ACTION -> DiagramColors.ACTION_TEXT
                 else -> DiagramColors.LAYERED_STATE.text
