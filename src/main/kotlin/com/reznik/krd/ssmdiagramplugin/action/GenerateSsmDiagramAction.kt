@@ -4,9 +4,12 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.ui.Messages
+import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.psi.PsiJavaFile
 import com.intellij.psi.PsiManager
+import com.intellij.ui.SimpleListCellRenderer
+import com.reznik.krd.ssmdiagramplugin.analyzer.SsmConfigTarget
 import com.reznik.krd.ssmdiagramplugin.service.SsmBackgroundTaskService
 import com.reznik.krd.ssmdiagramplugin.ui.SsmDiagramService
 
@@ -43,28 +46,29 @@ class GenerateSsmDiagramAction : AnAction() {
             project, "Spring StateMachine configuration was not found.", DIALOG_TITLE
         )
 
+        fun generate(target: SsmConfigTarget) {
+            backgroundTaskService.analyze(
+                target = target,
+                onSuccess = { model ->
+                    if (model == null) notFound() else SsmDiagramService.getInstance(project).show(model)
+                },
+                onError = onError
+            )
+        }
+
         backgroundTaskService.findConfigurations(
             file = psiFile,
             onSuccess = { configs ->
-                if (configs.isEmpty()) {
-                    notFound()
-                    return@findConfigurations
+                when (configs.size) {
+                    0 -> notFound()
+                    1 -> generate(configs.single())
+                    else -> JBPopupFactory.getInstance().createPopupChooserBuilder(configs)
+                        .setTitle("Select a StateMachine configuration")
+                        .setRenderer(SimpleListCellRenderer.create<SsmConfigTarget>("") { it.label })
+                        .setItemChosenCallback(::generate)
+                        .createPopup()
+                        .showCenteredInCurrentWindow(project)
                 }
-                val target = configs.singleOrNull() ?: run {
-                    val labels = configs.map { it.label }.toTypedArray()
-                    val index = Messages.showChooseDialog(
-                        project, "Select a StateMachine configuration", DIALOG_TITLE,
-                        Messages.getQuestionIcon(), labels, labels.first()
-                    )
-                    configs.getOrNull(index) ?: return@findConfigurations
-                }
-                backgroundTaskService.analyze(
-                    target = target,
-                    onSuccess = { model ->
-                        if (model == null) notFound() else SsmDiagramService.getInstance(project).show(model)
-                    },
-                    onError = onError
-                )
             },
             onError = onError
         )

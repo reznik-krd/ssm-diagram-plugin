@@ -3,15 +3,14 @@ package com.reznik.krd.ssmdiagramplugin.ui
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.Messages
-import com.reznik.krd.ssmdiagramplugin.analyzer.SsmConfigPath
-import com.reznik.krd.ssmdiagramplugin.analyzer.SsmConfigTarget
 import com.intellij.ui.SimpleListCellRenderer
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.util.ui.AsyncProcessIcon
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.WrapLayout
-import com.reznik.krd.ssmdiagramplugin.model.StateMachineModel
+import com.reznik.krd.ssmdiagramplugin.analyzer.SsmConfigPath
+import com.reznik.krd.ssmdiagramplugin.analyzer.SsmConfigTarget
 import com.reznik.krd.ssmdiagramplugin.service.SsmBackgroundTaskService
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.DiagramElementsMenu
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.SsmDiagramPanel
@@ -491,7 +490,6 @@ class SsmDiagramToolWindowPanel(
         configComboBox.selectedItem = target
         return true
     }
-
 
     /**
      * Показывает диалог с ошибкой фоновой операции.
