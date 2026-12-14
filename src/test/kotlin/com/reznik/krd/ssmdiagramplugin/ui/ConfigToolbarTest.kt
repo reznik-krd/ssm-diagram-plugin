@@ -2,6 +2,7 @@ package com.reznik.krd.ssmdiagramplugin.ui
 
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.replaceService
 import java.awt.Container
 import java.awt.Rectangle
 import javax.swing.JButton
@@ -12,6 +13,7 @@ class ConfigToolbarTest : BasePlatformTestCase() {
         components.flatMap { listOf(it) + if (it is Container) it.descendants() else emptyList() }
 
     fun testConfigurationButtonsFitNarrowAndWideToolWindows() {
+        project.replaceService(SsmDiagramService::class.java, SsmDiagramService(), testRootDisposable)
         val panel = SsmDiagramToolWindowPanel(project)
         NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
         val export = panel.descendants().filterIsInstance<JButton>().single { it.text == "Export SVG" }
