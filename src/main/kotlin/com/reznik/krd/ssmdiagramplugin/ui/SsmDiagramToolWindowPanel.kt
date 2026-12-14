@@ -327,16 +327,10 @@ class SsmDiagramToolWindowPanel(
     }
 
     /**
-     * Повторно анализирует конфигурацию текущей отображаемой диаграммы.
+     * Заново ищет конфигурации и обновляет открытую диаграмму, если она есть.
      */
     private fun refreshDiagram() {
-        val path = displayedConfigPath ?: return
-
-        val currentConfig = findConfigByPath(path)
-        if (currentConfig != null) {
-            generateConfig(psiFile = currentConfig, status = "Refreshing diagram...")
-            return
-        }
+        val path = displayedConfigPath ?: return loadConfigs()
 
         loadConfigs {
             val refreshedConfig = findConfigByPath(path)
@@ -457,7 +451,7 @@ class SsmDiagramToolWindowPanel(
         configComboBox.isEnabled = !busy && configComboBox.itemCount > 0
         generateButton.isEnabled = !busy && hasSelectedConfig
         openConfigButton.isEnabled = !busy && hasSelectedConfig
-        refreshButton.isEnabled = !busy && hasDiagram
+        refreshButton.isEnabled = !busy
         exportPlantUmlButton.isEnabled = !busy && hasDiagram
         exportSvgButton.isEnabled = !busy && hasDiagram
 
