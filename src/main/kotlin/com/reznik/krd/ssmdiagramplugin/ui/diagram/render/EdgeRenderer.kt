@@ -9,14 +9,14 @@ import com.reznik.krd.ssmdiagramplugin.ui.diagram.interaction.DiagramHitRegistry
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.interaction.DiagramInteractionState
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.layout.DiagramLayout
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.layout.EdgeLayout
+import com.reznik.krd.ssmdiagramplugin.ui.diagram.layout.LabelKind
+import com.reznik.krd.ssmdiagramplugin.ui.diagram.layout.guardText
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.model.DiagramEdge
 import com.reznik.krd.ssmdiagramplugin.ui.diagram.model.DiagramGraph
 import java.awt.BasicStroke
 import java.awt.Color
-import java.awt.Font
 import java.awt.Graphics2D
 import java.awt.Point
-import java.awt.Rectangle
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -246,22 +246,8 @@ internal class EdgeRenderer(
         /*
          * Guard.
          */
-        val guardText =
-            when {
-                edge.guard != null && edge.type == DiagramEdge.Type.CHOICE_BRANCH -> {
-                    edge.guard.name
-                }
-                edge.guard != null -> {
-                    "[${edge.guard.name}]"
-                }
-                edge.type == DiagramEdge.Type.CHOICE_BRANCH -> {
-                    "otherwise"
-                }
-                else -> null
-            }
-
         if (!options.hideGuards) {
-            guardText?.let { text ->
+            edge.guardText()?.let { text ->
                 edgeLayout.guardLabelPosition?.let { position ->
                     drawLabelChip(
                         g2 = g2,
@@ -313,21 +299,9 @@ internal class EdgeRenderer(
         val oldColor = g2.color
         val oldStroke = g2.stroke
 
-        g2.font = oldFont.deriveFont(Font.PLAIN, 11f)
+        g2.font = LabelKind.ACTION.font
         val text = "⚡ ${action.action.name}"
-        val metrics = g2.fontMetrics
-        val textWidth = metrics.stringWidth(text)
-        val textHeight = metrics.height
-        val horizontalPadding = 7
-        val verticalPadding = 3
-
-        val bounds =
-            Rectangle(
-                position.x - textWidth / 2 - horizontalPadding,
-                position.y - metrics.ascent - verticalPadding,
-                textWidth + horizontalPadding * 2,
-                textHeight + verticalPadding * 2
-            )
+        val bounds = LabelKind.ACTION.bounds(text, position)
 
         /*
          * Hit area of this exact action.
@@ -395,7 +369,7 @@ internal class EdgeRenderer(
 
         g2.drawString(
             text,
-            position.x - textWidth / 2,
+            bounds.x + LabelKind.ACTION.padding,
             position.y)
 
         g2.font = oldFont
@@ -423,29 +397,12 @@ internal class EdgeRenderer(
         val oldStroke = g2.stroke
         val oldColor = g2.color
 
-        g2.font = when (kind) {
-                LabelKind.EVENT -> oldFont.deriveFont(Font.PLAIN, 12f)
-                LabelKind.GUARD -> oldFont.deriveFont(Font.PLAIN, 11f)
-                LabelKind.ACTION -> oldFont.deriveFont(Font.PLAIN, 11f)
-            }
-
-        val metrics = g2.fontMetrics
-        val paddingX = 6
-        val paddingY = 3
-        val textWidth = metrics.stringWidth(text)
-        val chipWidth = textWidth + paddingX * 2
-        val chipHeight = metrics.height + paddingY * 2
-
-        /*
-         * position.x = center of label.
-         */
-        val chipX = position.x - chipWidth / 2
-
-        /*
-         * position.y = text baseline.
-         */
-        val chipY = position.y - metrics.ascent - paddingY
-        val bounds = Rectangle(chipX, chipY, chipWidth, chipHeight)
+        g2.font = kind.font
+        val bounds = kind.bounds(text, position)
+        val chipX = bounds.x
+        val chipY = bounds.y
+        val chipWidth = bounds.width
+        val chipHeight = bounds.height
 
         /*
          * Hit areas.
@@ -526,7 +483,7 @@ internal class EdgeRenderer(
                 else -> JBColor.foreground()
             }
 
-        g2.drawString(text, chipX + paddingX, position.y)
+        g2.drawString(text, chipX + kind.padding, position.y)
         g2.font = oldFont
         g2.stroke = oldStroke
         g2.color = oldColor
