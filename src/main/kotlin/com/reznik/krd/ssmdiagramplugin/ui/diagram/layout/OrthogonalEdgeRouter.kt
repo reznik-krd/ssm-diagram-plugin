@@ -97,7 +97,9 @@ class OrthogonalEdgeRouter {
                         count = parallelEdges.size
                     )
 
-                val edgeLayout =
+                val edgeLayout = if (edge.source == edge.target) {
+                    routeSelfLoop(edge, source, index, parallelEdges.size, options)
+                } else {
                     routeEdge(
                         edge = edge,
                         source = source,
@@ -105,6 +107,7 @@ class OrthogonalEdgeRouter {
                         parallelOffset = parallelOffset,
                         options = options
                     )
+                }
 
                 /*
                  * After the normal route is built,
@@ -380,6 +383,35 @@ class OrthogonalEdgeRouter {
     // -------------------------------------------------------------------------
     // Routing
     // -------------------------------------------------------------------------
+
+    /** Петля выходит справа и возвращается сверху. Несколько петель вложены друг в друга. */
+    private fun routeSelfLoop(
+        edge: DiagramEdge,
+        node: NodeLayout,
+        index: Int,
+        count: Int,
+        options: DiagramDisplayOptions
+    ): EdgeLayout {
+        val fraction = (index + 1.0) / (count + 1)
+        val start = Point(node.right.x, node.y + (node.height * fraction).roundToInt())
+        val end = Point(node.right.x - (node.width * fraction).roundToInt(), node.top.y)
+        val sideX = start.x + 32 + index * PARALLEL_EDGE_GAP
+        val topY = end.y - EVENT_TARGET_OFFSET_Y - index * ACTION_LABEL_GAP
+        val labelX = (sideX + end.x) / 2
+        val actions = if (options.hideActions) emptyList() else edge.actions
+        val guard = !options.hideGuards && (edge.guard != null || edge.type == DiagramEdge.Type.CHOICE_BRANCH)
+        var row = topY
+        val actionPositions = actions.indices.reversed().map {
+            Point(labelX, row).also { row -= ACTION_LABEL_GAP }
+        }.asReversed()
+        val guardPosition = if (guard) Point(labelX, row).also { row -= ACTION_LABEL_GAP } else null
+        return EdgeLayout(
+            points = listOf(start, Point(sideX, start.y), Point(sideX, topY), Point(end.x, topY), end),
+            eventLabelPosition = if (!options.hideEvents && edge.event != null) Point(labelX, row) else null,
+            guardLabelPosition = guardPosition,
+            actionLabelPositions = actionPositions
+        )
+    }
 
     /**
      * Выбирает стратегию маршрутизации одного ребра.
