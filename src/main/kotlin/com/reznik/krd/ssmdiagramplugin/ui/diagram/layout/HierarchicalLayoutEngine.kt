@@ -67,17 +67,7 @@ class HierarchicalLayoutEngine {
         val visibleGraph = graph.copy(edges = graph.edges.filter { options.shows(it.type) })
         val edges = edgeRouter.route(graph = visibleGraph, nodes = allNodes, options)
 
-        /*
-         * 6. Размер canvas считаем по фактическим nodes.
-         */
-        val size = calculateCanvasSize(nodes)
-
-        return DiagramLayout(
-            nodes = nodes,
-            edges = edges,
-            size = size,
-            options = options
-        )
+        return classicCanvas(visibleGraph, nodes, edges, options)
     }
 
     /**
@@ -213,23 +203,6 @@ class HierarchicalLayoutEngine {
             y += rowHeight + LayoutDimensions.VERTICAL_GAP
         }
         return result
-    }
-
-    /**
-     * Вычисляет необходимый размер области диаграммы.
-     */
-    private fun calculateCanvasSize(nodes: Map<String, NodeLayout>): Dimension {
-        if (nodes.isEmpty()) {
-            return Dimension(600, 500)
-        }
-
-        val maxX = nodes.values.maxOf { it.x + it.width }
-        val maxY = nodes.values.maxOf { it.y + it.height }
-
-        return Dimension(
-            maxOf(maxX + LayoutDimensions.CANVAS_MARGIN, 600),
-            maxOf(maxY + LayoutDimensions.CANVAS_MARGIN, 500)
-        )
     }
 
     /**
