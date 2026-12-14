@@ -158,7 +158,7 @@ class ExpressionResolver {
         }
 
         val iteratedValue = foreach.iteratedValue ?: return emptyList()
-        return resolveCollection(iteratedValue)
+        return resolveCollection(iteratedValue).map { it.copy(iterationParameter = parameter) }
     }
 
     /**
