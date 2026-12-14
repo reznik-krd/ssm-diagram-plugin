@@ -31,6 +31,8 @@ internal class EdgeRenderer(
     private val hitRegistry: DiagramHitRegistry
 ) {
 
+    private val cards = LayeredEdgeRenderer(interaction, hitRegistry)
+
     /**
      * Отрисовывает переходы с учётом подсветки
      * и приглушения несвязанных элементов.
@@ -160,7 +162,13 @@ internal class EdgeRenderer(
          * Labels belonging to selected edge
          * are highlighted as well.
          */
-        drawEdgeLabels(g2 = g2, edge = edge, edgeLayout = edgeLayout, selected = selected, options)
+        val labels = edgeLayout.labels
+        if (labels != null) {
+            cards.drawConnector(g2, labels)
+            cards.drawLabels(g2, edge.id, selected, labels)
+        } else {
+            drawEdgeLabels(g2 = g2, edge = edge, edgeLayout = edgeLayout, selected = selected, options = options)
+        }
         g2.stroke = oldStroke
         g2.color = oldColor
     }
