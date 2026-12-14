@@ -5,15 +5,20 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 
 class LoopEndpointTest : BasePlatformTestCase() {
     private fun endpoints(body: String): List<String> {
+        myFixture.addFileToProject("org/springframework/statemachine/config/builders/StateMachineTransitionConfigurer.java", """
+            package org.springframework.statemachine.config.builders;
+            public interface StateMachineTransitionConfigurer<S, E> {
+                StateMachineTransitionConfigurer<S, E> withExternal();
+                StateMachineTransitionConfigurer<S, E> source(S s);
+                StateMachineTransitionConfigurer<S, E> target(S s);
+                StateMachineTransitionConfigurer<S, E> event(E e);
+            }
+        """.trimIndent())
         val file = myFixture.configureByText("Config.java", """
+            import org.springframework.statemachine.config.builders.StateMachineTransitionConfigurer;
             class Config {
                 enum S { A, B, C }
-                interface StateMachineTransitionConfigurer {
-                    StateMachineTransitionConfigurer withExternal();
-                    StateMachineTransitionConfigurer source(S s);
-                    StateMachineTransitionConfigurer target(S s);
-                }
-                void configure(StateMachineTransitionConfigurer t) { $body }
+                void configure(StateMachineTransitionConfigurer<S, S> t) { $body }
             }
         """.trimIndent()) as PsiJavaFile
         return SsmTransitionAnalyzer().analyze(file.classes.single()).map { it.source + it.target }.sorted()
