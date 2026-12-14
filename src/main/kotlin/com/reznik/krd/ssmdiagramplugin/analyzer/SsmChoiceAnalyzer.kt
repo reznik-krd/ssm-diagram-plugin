@@ -3,7 +3,7 @@ package com.reznik.krd.ssmdiagramplugin.analyzer
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiExpression
 import com.intellij.psi.PsiMethodCallExpression
-import com.intellij.psi.util.PsiTreeUtil
+import com.reznik.krd.ssmdiagramplugin.analyzer.psi.reachableTransitionCalls
 import com.reznik.krd.ssmdiagramplugin.analyzer.expression.ComponentReferenceResolver
 import com.reznik.krd.ssmdiagramplugin.analyzer.expression.ExpressionResolver
 import com.reznik.krd.ssmdiagramplugin.analyzer.psi.collectFluentChain
@@ -26,11 +26,7 @@ class SsmChoiceAnalyzer {
     fun analyze(configClass: PsiClass): List<SsmChoice> {
         val result = mutableListOf<SsmChoice>()
 
-        val calls = PsiTreeUtil.findChildrenOfType(
-            configClass,
-            PsiMethodCallExpression::class.java
-        )
-        calls
+        reachableTransitionCalls(configClass)
             .filter { it.methodExpression.referenceName == "withChoice" }
             .forEach { withChoice -> parseChoice(withChoice)?.let(result::add) }
 
