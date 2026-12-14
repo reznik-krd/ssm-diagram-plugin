@@ -27,7 +27,7 @@ jobs:
           java-version: '21'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
 
       - name: Grant execute permission
         run: chmod +x gradlew
@@ -55,7 +55,7 @@ jobs:
             -PreleaseVersion="$RELEASE_VERSION"
 
       - name: Upload release artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ssm-diagram-plugin-${{ env.RELEASE_VERSION }}
           path: build/distributions/*.zip

@@ -33,7 +33,7 @@ intellijPlatform {
         version = project.version.toString()
 
         ideaVersion {
-            sinceBuild = "252.25557"
+            sinceBuild = "252.27397.103"
         }
 
         changeNotes = """
