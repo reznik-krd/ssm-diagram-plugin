@@ -6,7 +6,7 @@ import com.intellij.psi.PsiMethodCallExpression
 import com.intellij.psi.PsiReferenceExpression
 import com.reznik.krd.ssmdiagramplugin.analyzer.psi.collectFluentChain
 import com.reznik.krd.ssmdiagramplugin.analyzer.psi.findCall
-import com.intellij.psi.util.PsiTreeUtil
+import com.reznik.krd.ssmdiagramplugin.analyzer.psi.reachableTransitionCalls
 import com.reznik.krd.ssmdiagramplugin.analyzer.expression.ComponentReferenceResolver
 import com.reznik.krd.ssmdiagramplugin.analyzer.expression.ExpressionResolver
 import com.reznik.krd.ssmdiagramplugin.analyzer.expression.ResolvedValue
@@ -29,9 +29,7 @@ class SsmTransitionAnalyzer {
     fun analyze(configClass: PsiClass): List<SsmTransition> {
         val transitions = mutableListOf<SsmTransition>()
 
-        val calls = PsiTreeUtil.findChildrenOfType(configClass, PsiMethodCallExpression::class.java)
-
-        calls
+        reachableTransitionCalls(configClass)
             .filter { it.methodExpression.referenceName == "withExternal" }
             .forEach { withExternal -> transitions += parseExternalTransition(withExternal) }
 
