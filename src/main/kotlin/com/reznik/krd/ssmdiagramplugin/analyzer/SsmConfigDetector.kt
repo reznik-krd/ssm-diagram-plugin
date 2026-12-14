@@ -19,13 +19,13 @@ class SsmConfigDetector {
      * Проверяет Java-файл или класс и возвращает данные поддерживаемой StateMachine-конфигурации.
      */
     fun detect(file: PsiJavaFile): SsmConfigInfo? {
-        for (psiClass in file.classes) {
-            val result = detect(psiClass)
-            if (result != null) {
-                return result
-            }
+        // Сначала проверяем все классы верхнего уровня, сохраняя прежний приоритет.
+        val pending = ArrayDeque(file.classes.toList())
+        while (pending.isNotEmpty()) {
+            val candidate = pending.removeFirst()
+            detect(candidate)?.let { return it }
+            pending.addAll(candidate.innerClasses)
         }
-
         return null
     }
 
