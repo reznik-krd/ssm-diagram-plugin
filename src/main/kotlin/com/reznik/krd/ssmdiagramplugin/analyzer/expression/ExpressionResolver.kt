@@ -1,5 +1,6 @@
 package com.reznik.krd.ssmdiagramplugin.analyzer.expression
 
+import com.intellij.openapi.util.RecursionManager
 import com.intellij.psi.*
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.psi.util.PsiUtil
@@ -28,10 +29,17 @@ class ExpressionResolver {
 
         return when (resolved) {
             is PsiEnumConstant -> listOf(ResolvedValue(name = resolved.name, source = resolved))
+            is PsiField -> resolveField(resolved)
             is PsiLocalVariable -> resolveLocalVariable(resolved)
             is PsiParameter -> resolveParameter(resolved)
             else -> emptyList()
         }
+    }
+
+    private fun resolveField(field: PsiField): List<ResolvedValue> {
+        if (!field.hasModifierProperty(PsiModifier.FINAL)) return emptyList()
+        val initializer = field.initializer ?: return emptyList()
+        return RecursionManager.doPreventingRecursion(field, false) { resolve(initializer) }.orEmpty()
     }
 
     /**
