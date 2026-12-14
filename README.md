@@ -20,7 +20,7 @@ StateMachine в виде интерактивной диаграммы прям�
 
 ## Требования
 
--   IntelliJ IDEA 2025.3+
+-   IntelliJ IDEA 2025.2.4+
 -   Java-проект
 -   Spring StateMachine
 -   Проект должен быть проиндексирован IntelliJ IDEA

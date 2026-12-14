@@ -31,7 +31,7 @@
 
     <h3>Требования и особенности</h3>
     <ul>
-        <li>IntelliJ IDEA 2025.3 и новее.</li>
+        <li>IntelliJ IDEA 2025.2.4 и новее.</li>
         <li>Конфигурация должна наследоваться от EnumStateMachineConfigurerAdapter.</li>
         <li>Анализ выполняется через IntelliJ PSI без запуска Spring-приложения.</li>
         <li>Проект должен быть проиндексирован IntelliJ.</li>

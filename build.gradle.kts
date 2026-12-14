@@ -5,7 +5,8 @@ plugins {
 }
 
 group = "com.reznik.krd"
-version = "1.0.16-SNAPSHOT"
+version = providers.gradleProperty("releaseVersion")
+    .getOrElse("1.1.0-SNAPSHOT")
 
 repositories {
     mavenCentral()
@@ -29,8 +30,10 @@ dependencies {
 
 intellijPlatform {
     pluginConfiguration {
+        version = project.version.toString()
+
         ideaVersion {
-            sinceBuild = "252.25557"
+            sinceBuild = "252.27397.103"
         }
 
         changeNotes = """
