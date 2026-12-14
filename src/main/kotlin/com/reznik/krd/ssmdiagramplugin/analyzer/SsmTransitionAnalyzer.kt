@@ -108,7 +108,11 @@ class SsmTransitionAnalyzer {
          * для каждого source.
          */
         return sources.flatMap { source ->
-            targets.map { target ->
+            // Повторная ссылка на одну переменную в рамках итерации имеет то же значение.
+            val sameIteration = source.iterationParameter != null &&
+                source.iterationParameter == targets.first().iterationParameter
+            val destinations = if (sameIteration) listOf(source) else targets
+            destinations.map { target ->
                 SsmTransition(
                     source = source.name,
                     target = target.name,
