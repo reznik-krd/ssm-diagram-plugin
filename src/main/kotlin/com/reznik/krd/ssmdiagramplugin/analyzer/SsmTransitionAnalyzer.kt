@@ -12,6 +12,7 @@ import com.reznik.krd.ssmdiagramplugin.analyzer.expression.ExpressionResolver
 import com.reznik.krd.ssmdiagramplugin.analyzer.expression.ResolvedValue
 import com.reznik.krd.ssmdiagramplugin.model.SsmTransition
 import com.reznik.krd.ssmdiagramplugin.model.SsmAction
+import com.reznik.krd.ssmdiagramplugin.model.SsmComponentReference
 
 /**
  * Извлекает внешние переходы, события, guards и actions из конфигурации StateMachine.
@@ -93,37 +94,34 @@ class SsmTransitionAnalyzer {
             .filter { it.methodExpression.referenceName == "action" }
             .mapNotNull(::parseAction)
 
-        val event = eventExpression?.let(::resolveSingleName)
         val guard = guardExpression?.let(componentResolver::resolve)
+        val events = eventExpression?.let { expression ->
+            resolve(expression).ifEmpty {
+                listOf(ResolvedValue(resolveReferenceName(expression) ?: expression.text, expression))
+            }
+        } ?: listOf(null)
 
+        return events.flatMap { event -> transitionsForEvent(sources, targets, event, guard, actions) }
+    }
 
-        /*
-         * Cartesian product.
-         *
-         * Например если source:
-         *
-         * [CREATED, CHECKING, READY]
-         *
-         * создаём отдельный transition
-         * для каждого source.
-         */
+    private fun transitionsForEvent(
+        sources: List<ResolvedValue>,
+        targets: List<ResolvedValue>,
+        event: ResolvedValue?,
+        guard: SsmComponentReference?,
+        actions: List<SsmAction>
+    ): List<SsmTransition> {
         return sources.flatMap { source ->
             targets.map { target ->
                 SsmTransition(
                     source = source.name,
                     target = target.name,
-                    event = event,
+                    event = event?.name,
                     guard = guard,
                     actions = actions,
                     sourceElement = source.source,
                     targetElement = target.source,
-                    eventElement = eventExpression?.let {
-                        expressionResolver
-                            .resolve(it)
-                            .firstOrNull()
-                            ?.source
-                            ?: it
-                    }
+                    eventElement = event?.source
                 )
             }
         }
@@ -145,15 +143,6 @@ class SsmTransitionAnalyzer {
     /** Преобразует выражение PSI в разрешённое значение. */
     private fun resolve(expression: PsiExpression): List<ResolvedValue> {
         return expressionResolver.resolve(expression)
-    }
-
-    /** Получает имя одного элемента выражения. */
-    private fun resolveSingleName(expression: PsiExpression): String? {
-        return expressionResolver
-            .resolve(expression)
-            .firstOrNull()
-            ?.name
-            ?: resolveReferenceName(expression)
     }
 
     /** Определяет имя ссылки на компонент. */
