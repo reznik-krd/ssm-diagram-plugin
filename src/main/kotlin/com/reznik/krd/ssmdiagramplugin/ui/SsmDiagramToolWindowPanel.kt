@@ -192,6 +192,7 @@ class SsmDiagramToolWindowPanel(
      */
     private fun createConfigurationPanel(): JPanel =
         createToolbarRow(label = "Configuration:", top = 4, bottom = 0).apply {
+            layout = WrapLayout(FlowLayout.LEFT, 8, 6)
             add(configComboBox)
             add(generateButton)
             add(openConfigButton)
