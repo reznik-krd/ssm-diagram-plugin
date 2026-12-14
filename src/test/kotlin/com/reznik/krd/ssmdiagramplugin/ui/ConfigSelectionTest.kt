@@ -2,6 +2,7 @@ package com.reznik.krd.ssmdiagramplugin.ui
 
 import com.intellij.openapi.application.impl.NonBlockingReadActionImpl
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import com.intellij.testFramework.replaceService
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.psi.PsiJavaFile
 import com.reznik.krd.ssmdiagramplugin.analyzer.SsmConfigFinder
@@ -13,6 +14,7 @@ import javax.swing.JComboBox
 class ConfigSelectionTest : BasePlatformTestCase() {
     override fun setUp() {
         super.setUp()
+        project.replaceService(SsmDiagramService::class.java, SsmDiagramService(), testRootDisposable)
         myFixture.addFileToProject(
             "org/springframework/statemachine/config/EnumStateMachineConfigurerAdapter.java",
             "package org.springframework.statemachine.config; public class EnumStateMachineConfigurerAdapter<S,E> {}"
