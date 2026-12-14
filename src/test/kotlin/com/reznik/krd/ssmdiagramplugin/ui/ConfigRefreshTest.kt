@@ -65,6 +65,8 @@ class ConfigRefreshTest : BasePlatformTestCase() {
         assertEquals("Second", before?.config?.configName)
         addConfig("First")
         panel.click("Refresh")
+        // Поиск запускает вторую read action для построения модели.
+        NonBlockingReadActionImpl.waitForAsyncTaskCompletion()
         assertEquals(2, configs.itemCount)
         assertEquals(1, configs.selectedIndex)
         assertNotSame(before, service.currentModel())
