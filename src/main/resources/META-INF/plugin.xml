@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>com.reznik.krd.ssm-diagram-plugin</id>
     <name>SSM Diagram</name>
-    <vendor>Reznik N.A.</vendor>
+    <vendor>Sirius Labs</vendor>
 
     <description><![CDATA[
     <h2>Spring StateMachine Diagram</h2>
